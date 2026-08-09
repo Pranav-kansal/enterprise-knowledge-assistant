@@ -20,8 +20,6 @@ target/
 .env
 
 # Local configuration
-application-local.properties
-src/main/resources/application.properties
 
 # OS files
 .DS_Store
