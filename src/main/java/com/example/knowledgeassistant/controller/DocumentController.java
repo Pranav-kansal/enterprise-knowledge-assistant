@@ -1,7 +1,6 @@
 package com.example.knowledgeassistant.controller;
 
 import com.example.knowledgeassistant.service.DocumentService;
-import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -19,6 +18,16 @@ public class DocumentController {
     @PostMapping("/upload")
     public ResponseEntity<String> uploadDocument(
             @RequestParam("file") MultipartFile file) {
+
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("File must not be empty.");
+        }
+
+        String contentType = file.getContentType();
+
+        if (!"application/pdf".equalsIgnoreCase(contentType)) {
+            throw new IllegalArgumentException("Only PDF files are supported.");
+        }
 
         documentService.processDocument(file);
 

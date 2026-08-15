@@ -1,24 +1,30 @@
 package com.example.knowledgeassistant.service;
 
 import org.apache.pdfbox.Loader;
-
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.springframework.ai.document.Document;
+import org.springframework.ai.transformer.splitter.TokenTextSplitter;
+import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.ai.vectorstore.VectorStore;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.io.IOException;
-import org.springframework.ai.document.Document;
-import java.util.*;
-import org.springframework.ai.transformer.splitter.TokenTextSplitter;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 @Service
 public class DocumentService {
-	private final VectorStore vectorStore;
 
-	public DocumentService(VectorStore vectorStore) {
-	    this.vectorStore = vectorStore;
-	}
+    private final VectorStore vectorStore;
+    private static final Logger logger = LoggerFactory.getLogger(DocumentService.class);
+
+    public DocumentService(VectorStore vectorStore) {
+        this.vectorStore = vectorStore;
+    }
 
     public void processDocument(MultipartFile file) {
 
@@ -28,32 +34,39 @@ public class DocumentService {
 
             String text = stripper.getText(document);
 
-            System.out.println("========== Extracted Text ==========");
             TokenTextSplitter splitter = TokenTextSplitter.builder()
                     .withChunkSize(300)
                     .withMinChunkSizeChars(200)
                     .build();
 
+            Document sourceDocument = new Document(text);
+
             List<Document> documents = splitter.apply(
-                    List.of(new Document(text))
+                    List.of(sourceDocument)
             );
 
+            String documentName = file.getOriginalFilename();
+
             for (Document doc : documents) {
-                System.out.println("========== CHUNK ==========");
-                System.out.println(doc.getText());
+
+                Map<String, Object> metadata = new HashMap<>();
+
+                metadata.put("fileName", documentName);
+                metadata.put("contentType", file.getContentType());
+
+                doc.getMetadata().putAll(metadata);
             }
 
             vectorStore.add(documents);
 
-            System.out.println("Stored " + documents.size() + " chunks in pgvector.");
-            vectorStore.add(documents);
-
-            System.out.println("Stored " + documents.size() + " chunks in pgvector.");
-            System.out.println("====================================");
+            logger.info(
+                    "Stored {} chunks in pgvector for file: {}",
+                    documents.size(),
+                    documentName
+            );
 
         } catch (IOException e) {
             throw new RuntimeException("Failed to process PDF", e);
         }
-
     }
 }
