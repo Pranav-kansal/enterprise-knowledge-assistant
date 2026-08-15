@@ -1,10 +1,13 @@
 package com.example.knowledgeassistant.service;
 
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.document.Document;
 import org.springframework.stereotype.Service;
+import com.example.knowledgeassistant.dto.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class ChatService {
@@ -20,7 +23,12 @@ public class ChatService {
         this.retrievalService = retrievalService;
     }
 
-    public String chat(String question) {
+    public ChatResponse chat(String question, String conversationId) {
+
+        String finalConversationId =
+                (conversationId == null || conversationId.isBlank())
+                        ? UUID.randomUUID().toString()
+                        : conversationId;
 
         List<Document> documents =
                 retrievalService.retrieveDocuments(question);
@@ -29,21 +37,40 @@ public class ChatService {
                 .map(Document::getText)
                 .reduce("", (a, b) -> a + "\n\n" + b);
 
-        return chatClient
+        String answer = chatClient
                 .prompt()
                 .system("""
                         You are an enterprise knowledge assistant.
 
-                        Answer the user's question using the provided context.
+                        You have access to two sources of information:
 
-                        If the answer cannot be found in the context,
-                        say that you do not have enough information.
+                        1. Conversation history:
+                           This contains information previously discussed
+                           with the user.
 
-                        Context:
+                        2. Document context:
+                           This contains information retrieved from the
+                           user's uploaded documents.
+
+                        Use the conversation history when the user refers
+                        to something discussed earlier.
+
+                        Use the document context when the question is
+                        related to information contained in the uploaded
+                        documents.
+
+                        If neither source contains the answer, say that
+                        you do not have enough information.
+
+                        Document context:
                         %s
                         """.formatted(context))
+                .advisors(advisor -> advisor
+                        .param(ChatMemory.CONVERSATION_ID, finalConversationId))
                 .user(question)
                 .call()
                 .content();
+
+        return new ChatResponse(finalConversationId, answer);
     }
 }

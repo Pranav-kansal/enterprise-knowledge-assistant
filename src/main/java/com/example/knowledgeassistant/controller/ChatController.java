@@ -25,9 +25,10 @@ public class ChatController {
     @PostMapping
     public ChatResponse chat(@RequestBody ChatRequest request) {
 
-        String answer = chatService.chat(request.getPrompt());
-
-        return new ChatResponse(answer);
+        return chatService.chat(
+                request.getPrompt(),
+                request.getConversationId()
+        );
     }
 
     @GetMapping("/retrieve")
